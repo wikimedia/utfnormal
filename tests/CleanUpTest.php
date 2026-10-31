@@ -108,6 +108,27 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 	}
 
 	/**
+	 * Whether $second may follow head byte $first in a well-formed UTF-8
+	 * sequence, per table 3-7 of the Unicode Standard.
+	 *
+	 * @param int $first
+	 * @param int $second
+	 * @return bool
+	 */
+	private static function isWellFormedPrefix( int $first, int $second ): bool {
+		[ $min, $max ] = match ( true ) {
+			$first === 0xe0 => [ 0xa0, 0xbf ],
+			$first === 0xed => [ 0x80, 0x9f ],
+			$first === 0xf0 => [ 0x90, 0xbf ],
+			$first === 0xf4 => [ 0x80, 0x8f ],
+			$first >= 0xc2 && $first <= 0xf3 => [ 0x80, 0xbf ],
+			# Never a head byte
+			default => [ 1, 0 ],
+		};
+		return $second >= $min && $second <= $max;
+	}
+
+	/**
 	 * @dataProvider provideAllBytes
 	 */
 	public function testBytes( $head, $tail ) {
@@ -182,7 +203,11 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 						return;
 					}
 				} else {
-					$norm = $head . Constants::UTF8_REPLACEMENT . $tail;
+					# Truncated sequence, or else a head byte that can't be
+					# followed by this tail byte, which is two bad bytes.
+					$norm = $head . Constants::UTF8_REPLACEMENT .
+						( self::isWellFormedPrefix( $first, $second ) ? '' : Constants::UTF8_REPLACEMENT ) .
+						$tail;
 					$this->assertEquals(
 						bin2hex( $norm ),
 						bin2hex( $clean ),
@@ -214,16 +239,18 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 						$third < 0xc0
 					) {
 						if ( $first == 0xe0 && $second < 0xa0 ) {
+							# 0xe0 can't be followed by a tail byte below 0xa0, so three bad bytes
 							$this->assertEquals(
-								bin2hex( $head . Constants::UTF8_REPLACEMENT . $tail ),
+								bin2hex( $head . str_repeat( Constants::UTF8_REPLACEMENT, 3 ) . $tail ),
 								bin2hex( $clean ),
 								"Overlong triplet $x should be rejected"
 							);
 						} elseif ( $first == 0xed &&
 							( chr( $first ) . chr( $second ) . chr( $third ) ) >= Constants::UTF8_SURROGATE_FIRST
 						) {
+							# 0xed can't be followed by a tail byte above 0x9f, so three bad bytes
 							$this->assertEquals(
-								bin2hex( $head . Constants::UTF8_REPLACEMENT . $tail ),
+								bin2hex( $head . str_repeat( Constants::UTF8_REPLACEMENT, 3 ) . $tail ),
 								bin2hex( $clean ),
 								"Surrogate triplet $x should be rejected"
 							);
@@ -276,14 +303,20 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 							"Forbidden triplet $x should be rejected"
 						);
 					} elseif ( $first > 0xc2 && $second < 0xc0 && $third < 0xc0 ) {
+						# Truncated sequence, or else a head byte that can't be
+						# followed by this tail byte, which is three bad bytes.
 						$this->assertEquals(
-							bin2hex( $head . Constants::UTF8_REPLACEMENT . $tail ),
+							bin2hex( $head . str_repeat( Constants::UTF8_REPLACEMENT,
+								self::isWellFormedPrefix( $first, $second ) ? 1 : 3 ) . $tail ),
 							bin2hex( $clean ),
 							"Forbidden triplet $x should be rejected"
 						);
 					} else {
+						# Bad first byte, then a truncated sequence, or else
+						# a head byte that can't be followed by this tail byte.
 						$this->assertEquals(
-							bin2hex( $head . Constants::UTF8_REPLACEMENT . Constants::UTF8_REPLACEMENT . $tail ),
+							bin2hex( $head . str_repeat( Constants::UTF8_REPLACEMENT,
+								self::isWellFormedPrefix( $second, $third ) ? 2 : 3 ) . $tail ),
 							bin2hex( $clean ),
 							"Forbidden triplet $x should be rejected"
 						);
@@ -362,7 +395,7 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 			"\x1a" .
 			# bad head
 			"\xea" .
-			# overlong sequence
+			# overlong sequence; 0xc1 is never a head byte, so two bad bytes
 			"\xc1\xa6" .
 			# bad tail
 			"\xad" .
@@ -381,6 +414,7 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 			"\xef\xbf\xbd" .
 			"\xef\xbf\xbd" .
 			"\xef\xbf\xbd" .
+			"\xef\xbf\xbd" .
 			"\x3c" .
 			"\xef\xbf\xbd";
 		$this->assertEquals(
@@ -391,7 +425,7 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 
 	public function testSurrogateRegression() {
 		$text =
-			# surrogate 0xDD16
+			# surrogate 0xDD16; 0xed can't be followed by 0xb4, so three bad bytes
 			"\xed\xb4\x96" .
 			# bad tail
 			"\x83" .
@@ -401,6 +435,8 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 			"\xac";
 
 		$expect = "\xef\xbf\xbd" .
+			"\xef\xbf\xbd" .
+			"\xef\xbf\xbd" .
 			"\xef\xbf\xbd" .
 			"\xef\xbf\xbd" .
 			"\xef\xbf\xbd";

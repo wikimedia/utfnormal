@@ -104,7 +104,15 @@ class Utf8Test extends PHPUnit\Framework\TestCase {
 
 		$ok ^= in_array( $test, $exceptions );
 
-		$ok &= ( $columns == $len );
+		if ( $same ) {
+			$ok &= ( $columns == $len );
+		} else {
+			# Each maximal subpart of an invalid sequence becomes a replacement
+			# character, rather than each sequence, so the "|" column doesn't
+			# line up; the test file allows this. Check instead that resyncing
+			# didn't swallow any of the ASCII following an invalid sequence.
+			$ok &= ( preg_replace( '/[\x80-\xff]/', '', $line ) === preg_replace( '/[\x80-\xff]/', '', $stripped ) );
+		}
 
 		$this->assertSame( 1, $ok );
 	}
