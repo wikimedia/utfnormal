@@ -321,216 +321,25 @@ class Validator {
 	 * @return bool
 	 */
 	public static function quickIsNFCVerify( &$string ) {
-		# Screen out some characters that eg won't be allowed in XML
-		$string = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f]/', Constants::UTF8_REPLACEMENT, $string );
+		$string = self::replaceForNativeNormalize( self::scrubUtf8( $string ) );
+		return self::quickIsNFC( $string );
+	}
 
-		# ASCII is always valid NFC!
-		# If we're only ever given plain ASCII, we can avoid the overhead
-		# of initializing the decomposition tables by skipping out early.
-		if ( !preg_match( '/[\x80-\xff]/', $string ) ) {
-			return true;
+	/**
+	 * Replace each maximal subpart of an ill-formed UTF-8 sequence with U+FFFD.
+	 *
+	 * @param string $string
+	 * @return string valid UTF-8
+	 */
+	private static function scrubUtf8( string $string ): string {
+		if ( mb_check_encoding( $string, 'UTF-8' ) ) {
+			return $string;
 		}
-
-		static $checkit = null, $tailBytes = null, $utfCheckOrCombining = null;
-		if ( $checkit === null ) {
-			# Load/build some scary lookup tables...
-			self::loadData();
-
-			$utfCheckOrCombining = array_merge( self::$utfCheckNFC, self::$utfCombiningClass );
-
-			# Head bytes for sequences which we should do further validity checks
-			$checkit = array_flip( array_map( 'chr',
-				[ 0xc0, 0xc1, 0xe0, 0xed, 0xef,
-					0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7,
-					0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff ] ) );
-
-			# Each UTF-8 head byte is followed by a certain
-			# number of tail bytes.
-			$tailBytes = [];
-			for ( $n = 0; $n < 256; $n++ ) {
-				if ( $n < 0xc0 ) {
-					$remaining = 0;
-				} elseif ( $n < 0xe0 ) {
-					$remaining = 1;
-				} elseif ( $n < 0xf0 ) {
-					$remaining = 2;
-				} elseif ( $n < 0xf8 ) {
-					$remaining = 3;
-				} elseif ( $n < 0xfc ) {
-					$remaining = 4;
-				} elseif ( $n < 0xfe ) {
-					$remaining = 5;
-				} else {
-					$remaining = 0;
-				}
-				$tailBytes[chr( $n )] = $remaining;
-			}
-		}
-
-		# Chop the text into pure-ASCII and non-ASCII areas;
-		# large ASCII parts can be handled much more quickly.
-		# Don't chop up Unicode areas for punctuation, though,
-		# that wastes energy.
-		$matches = [];
-		preg_match_all(
-			'/([\x00-\x7f]+|[\x80-\xff][\x00-\x40\x5b-\x5f\x7b-\xff]*)/',
-			$string, $matches );
-
-		$looksNormal = true;
-		$base = 0;
-		$replace = [];
-		foreach ( $matches[1] as $str ) {
-			$chunk = strlen( $str );
-
-			if ( $str[0] < "\x80" ) {
-				# ASCII chunk: guaranteed to be valid UTF-8
-				# and in normal form C, so skip over it.
-				$base += $chunk;
-				continue;
-			}
-
-			# We'll have to examine the chunk byte by byte to ensure
-			# that it consists of valid UTF-8 sequences, and to see
-			# if any of them might not be normalized.
-
-			# Since PHP is not the fastest language on earth, some of
-			# this code is a little ugly with inner loop optimizations.
-
-			$head = '';
-			# Counting down is faster. I'm *so* sorry.
-			$len = $chunk + 1;
-
-			for ( $i = -1; --$len; ) {
-				$remaining = $tailBytes[$c = $str[++$i]];
-				if ( $remaining ) {
-					# UTF-8 head byte!
-					$sequence = $head = $c;
-					do {
-						# Look for the defined number of tail bytes...
-						if ( --$len && ( $c = $str[++$i] ) >= "\x80" && $c < "\xc0" ) {
-							# Legal tail bytes are nice.
-							$sequence .= $c;
-						} elseif ( $len === 0 ) {
-							# Premature end of string!
-							# Drop a replacement character into output to
-							# represent the invalid UTF-8 sequence.
-							$replace[] = [ Constants::UTF8_REPLACEMENT,
-								$base + $i + 1 - strlen( $sequence ),
-								strlen( $sequence ) ];
-							break 2;
-						} else {
-							# Illegal tail byte; abandon the sequence.
-							$replace[] = [ Constants::UTF8_REPLACEMENT,
-								$base + $i - strlen( $sequence ),
-								strlen( $sequence ) ];
-							# Back up and reprocess this byte; it may itself
-							# be a legal ASCII or UTF-8 sequence head.
-							--$i;
-							++$len;
-							continue 2;
-						}
-					} while ( --$remaining );
-
-					if ( isset( $checkit[$head] ) ) {
-						# Do some more detailed validity checks, for
-						# invalid characters and illegal sequences.
-						if ( $head == "\xed" ) {
-							# 0xed is relatively frequent in Korean, which
-							# abuts the surrogate area, so we're doing
-							# this check separately to speed things up.
-
-							if ( $sequence >= Constants::UTF8_SURROGATE_FIRST ) {
-								# Surrogates are legal only in UTF-16 code.
-								# They are totally forbidden here in UTF-8
-								# utopia.
-								$replace[] = [ Constants::UTF8_REPLACEMENT,
-									$base + $i + 1 - strlen( $sequence ),
-									strlen( $sequence ) ];
-								$head = '';
-								continue;
-							}
-						} else {
-							# Slower, but rarer checks...
-							$n = ord( $head );
-							if (
-								# "Overlong sequences" are those that are syntactically
-								# correct but use more UTF-8 bytes than are necessary to
-								# encode a character. Naïve string comparisons can be
-								# tricked into failing to see a match for an ASCII
-								# character, for instance, which can be a security hole
-								# if lists of excluded characters are being used.
-								( $n < 0xc2 && $sequence <= Constants::UTF8_OVERLONG_A )
-								|| ( $n == 0xe0 && $sequence <= Constants::UTF8_OVERLONG_B )
-								|| ( $n == 0xf0 && $sequence <= Constants::UTF8_OVERLONG_C )
-
-								# U+FFFE and U+FFFF are explicitly forbidden in Unicode.
-								|| ( $n == 0xef &&
-									( $sequence == Constants::UTF8_FFFE
-									|| $sequence == Constants::UTF8_FFFF ) )
-
-								# Unicode has been limited to 21 bits; longer
-								# sequences are not allowed.
-								|| ( $n >= 0xf0 && $sequence > Constants::UTF8_MAX )
-							) {
-								$replace[] = [ Constants::UTF8_REPLACEMENT,
-									$base + $i + 1 - strlen( $sequence ),
-									strlen( $sequence ) ];
-								$head = '';
-								continue;
-							}
-						}
-					}
-
-					if ( isset( $utfCheckOrCombining[$sequence] ) ) {
-						# If it's NO or MAYBE, we'll have to rip
-						# the string apart and put it back together.
-						# That's going to be mighty slow.
-						$looksNormal = false;
-					}
-
-					# The sequence is legal!
-					$head = '';
-				} elseif ( $c < "\x80" ) {
-					# ASCII byte.
-					$head = '';
-				} elseif ( $c < "\xc0" ) {
-					# Illegal tail bytes
-					if ( $head == '' ) {
-						# Out of the blue!
-						$replace[] = [ Constants::UTF8_REPLACEMENT, $base + $i, 1 ];
-					} else {
-						# Don't add if we're continuing a broken sequence;
-						# we already put a replacement character when we looked
-						# at the broken sequence.
-						$replace[] = [ '', $base + $i, 1 ];
-					}
-				} else {
-					# Miscellaneous freaks.
-					$replace[] = [ Constants::UTF8_REPLACEMENT, $base + $i, 1 ];
-					$head = '';
-				}
-			}
-			$base += $chunk;
-		}
-		if ( count( $replace ) ) {
-			# There were illegal UTF-8 sequences we need to fix up.
-			$out = '';
-			$last = 0;
-			foreach ( $replace as $rep ) {
-				[ $replacement, $start, $length ] = $rep;
-				if ( $last < $start ) {
-					$out .= substr( $string, $last, $start - $last );
-				}
-				$out .= $replacement;
-				$last = $start + $length;
-			}
-			if ( $last < strlen( $string ) ) {
-				$out .= substr( $string, $last );
-			}
-			$string = $out;
-		}
-
-		return $looksNormal;
+		$prev = mb_substitute_character();
+		mb_substitute_character( 0xfffd );
+		$string = mb_scrub( $string, 'UTF-8' );
+		mb_substitute_character( $prev );
+		return $string;
 	}
 
 	# These take a string and run the normalization on them, without
