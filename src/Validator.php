@@ -12,6 +12,8 @@ declare( strict_types = 1 );
  */
 namespace UtfNormal;
 
+use IntlBreakIterator;
+use IntlChar;
 use Normalizer;
 
 /**
@@ -69,6 +71,79 @@ class Validator {
 	public static $utfIsolatedCombiningRegex;
 
 	/**
+	 * @var string|null
+	 */
+	public static $nativeUtfCombiningClassRegex;
+
+	/**
+	 * Load the data exposed by PHP if necessary
+	 */
+	public static function loadDataNative() {
+		// @phan-suppress-next-line MediaWikiNoIssetIfDefined
+		if ( !isset( self::$nativeUtfCombiningClassRegex ) ) {
+			$chars = '';
+			// Compute this information based on what's exposed by PHP, instead of using
+			// $utfCombiningClass, to ensure that we have data based on the same version of Unicode.
+			// @phan-suppress-next-line PhanPluginUseReturnValueInternalKnown
+			IntlChar::enumCharTypes( static function ( int $start, int $end, int $name ) use ( &$chars ) {
+				// Scan all characters in categories that may have a nonzero combining class
+				if (
+					$name === IntlChar::CHAR_CATEGORY_NON_SPACING_MARK ||
+					$name === IntlChar::CHAR_CATEGORY_COMBINING_SPACING_MARK
+				) {
+					for ( $c = $start; $c <= $end; $c++ ) {
+						// Check if it actually has a nonzero combining class
+						if ( IntlChar::getCombiningClass( $c ) !== 0 ) {
+							$chars .= IntlChar::chr( $c );
+						}
+					}
+				}
+			} );
+			self::$nativeUtfCombiningClassRegex = "/[$chars]{30,}/u";
+		}
+	}
+
+	/**
+	 * Wrapper for normalizer_normalize() that avoids worst-case quadratic performance on long
+	 * sequences of combining characters, at the cost of some extra checks in the common case.
+	 *
+	 * This is only needed for native normalization, as our implementation does not have this
+	 * worst case (but is otherwise much slower).
+	 */
+	public static function normalizerNormalize( string $string, int $form ): string|false {
+		self::loadDataNative();
+
+		// Skip if input does not contain a long sequence of combining characters
+		// (the length of 30 matches https://unicode.org/reports/tr15/#Stream_Safe_Text_Format)
+		// @phan-suppress-next-line PhanPluginInvalidPregRegex
+		$result = preg_match( self::$nativeUtfCombiningClassRegex, $string );
+		if ( $result === false ) {
+			// Invalid UTF-8, same behavior as normalizer_normalize
+			return false;
+		}
+		if ( $result === 0 ) {
+			return normalizer_normalize( $string, $form );
+		}
+
+		// Pre-sort long sequences of combining characters using bucket sort to avoid worst-case
+		// in insertion sort used by the underlying ICU library
+		// @phan-suppress-next-line PhanPluginInvalidPregRegex
+		$string = preg_replace_callback( self::$nativeUtfCombiningClassRegex, static function ( $match ) {
+			$buckets = [];
+			$iter = IntlBreakIterator::createCodePointInstance();
+			$iter->setText( $match[0] );
+			foreach ( $iter->getPartsIterator() as $c ) {
+				$cc = IntlChar::getCombiningClass( $c );
+				$buckets[$cc] ??= '';
+				$buckets[$cc] .= $c;
+			}
+			ksort( $buckets );
+			return implode( '', $buckets );
+		}, $string );
+		return normalizer_normalize( $string, $form );
+	}
+
+	/**
 	 * The ultimate convenience function! Clean up invalid UTF-8 sequences,
 	 * and convert to normal form C, canonical composition, then clean up
 	 * isolated combining characters.
@@ -85,7 +160,7 @@ class Validator {
 				return $string;
 			}
 			$string = self::replaceForNativeNormalize( $string );
-			$norm = normalizer_normalize( $string, Normalizer::FORM_C );
+			$norm = self::normalizerNormalize( $string, Normalizer::FORM_C );
 			if ( $norm === false ) {
 				# normalizer_normalize will return false if invalid utf8 string.
 				# quickIsNFCVerify cleans up invalid sequences.
@@ -96,7 +171,7 @@ class Validator {
 					return $string;
 				} else {
 					# Now we are valid but non-normal
-					$norm = normalizer_normalize( $string, Normalizer::FORM_C );
+					$norm = self::normalizerNormalize( $string, Normalizer::FORM_C );
 				}
 			}
 			$norm = self::prependIsolatedCombining( $norm );
@@ -124,7 +199,7 @@ class Validator {
 	 */
 	public static function toNFC( $string ) {
 		if ( NORMALIZE_INTL ) {
-			return normalizer_normalize( $string, Normalizer::FORM_C );
+			return self::normalizerNormalize( $string, Normalizer::FORM_C );
 		} elseif ( self::quickIsNFC( $string ) ) {
 			return $string;
 		} else {
@@ -141,7 +216,7 @@ class Validator {
 	 */
 	public static function toNFD( $string ) {
 		if ( NORMALIZE_INTL ) {
-			return normalizer_normalize( $string, Normalizer::FORM_D );
+			return self::normalizerNormalize( $string, Normalizer::FORM_D );
 		} elseif ( preg_match( '/[\x80-\xff]/', $string ) ) {
 			return self::NFD( $string );
 		} else {
@@ -159,7 +234,7 @@ class Validator {
 	 */
 	public static function toNFKC( $string ) {
 		if ( NORMALIZE_INTL ) {
-			return normalizer_normalize( $string, Normalizer::FORM_KC );
+			return self::normalizerNormalize( $string, Normalizer::FORM_KC );
 		} elseif ( preg_match( '/[\x80-\xff]/', $string ) ) {
 			return self::NFKC( $string );
 		} else {
@@ -177,7 +252,7 @@ class Validator {
 	 */
 	public static function toNFKD( $string ) {
 		if ( NORMALIZE_INTL ) {
-			return normalizer_normalize( $string, Normalizer::FORM_KD );
+			return self::normalizerNormalize( $string, Normalizer::FORM_KD );
 		} elseif ( preg_match( '/[\x80-\xff]/', $string ) ) {
 			return self::NFKD( $string );
 		} else {
