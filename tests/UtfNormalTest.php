@@ -60,36 +60,36 @@ class UtfNormalTest extends PHPUnit\Framework\TestCase {
 		$this->assertSame( Utils::utf8ToHexSequence( $a ), Utils::utf8ToHexSequence( $b ), $desc );
 	}
 
-	private function assertNFC( $c, $desc ) {
-		$this->assertStringEquals( $c[2], Validator::toNFC( $c[1] ), $desc );
-		$this->assertStringEquals( $c[2], Validator::toNFC( $c[2] ), $desc );
-		$this->assertStringEquals( $c[2], Validator::toNFC( $c[3] ), $desc );
-		$this->assertStringEquals( $c[4], Validator::toNFC( $c[4] ), $desc );
-		$this->assertStringEquals( $c[4], Validator::toNFC( $c[5] ), $desc );
+	private function assertNFC( $c, $desc, $impl ) {
+		$this->assertStringEquals( $c[2], $impl( $c[1] ), $desc );
+		$this->assertStringEquals( $c[2], $impl( $c[2] ), $desc );
+		$this->assertStringEquals( $c[2], $impl( $c[3] ), $desc );
+		$this->assertStringEquals( $c[4], $impl( $c[4] ), $desc );
+		$this->assertStringEquals( $c[4], $impl( $c[5] ), $desc );
 	}
 
-	private function assertNFD( $c, $desc ) {
-		$this->assertStringEquals( $c[3], Validator::toNFD( $c[1] ), $desc );
-		$this->assertStringEquals( $c[3], Validator::toNFD( $c[2] ), $desc );
-		$this->assertStringEquals( $c[3], Validator::toNFD( $c[3] ), $desc );
-		$this->assertStringEquals( $c[5], Validator::toNFD( $c[4] ), $desc );
-		$this->assertStringEquals( $c[5], Validator::toNFD( $c[5] ), $desc );
+	private function assertNFD( $c, $desc, $impl ) {
+		$this->assertStringEquals( $c[3], $impl( $c[1] ), $desc );
+		$this->assertStringEquals( $c[3], $impl( $c[2] ), $desc );
+		$this->assertStringEquals( $c[3], $impl( $c[3] ), $desc );
+		$this->assertStringEquals( $c[5], $impl( $c[4] ), $desc );
+		$this->assertStringEquals( $c[5], $impl( $c[5] ), $desc );
 	}
 
-	private function assertNFKC( $c, $desc ) {
-		$this->assertStringEquals( $c[4], Validator::toNFKC( $c[1] ), $desc );
-		$this->assertStringEquals( $c[4], Validator::toNFKC( $c[2] ), $desc );
-		$this->assertStringEquals( $c[4], Validator::toNFKC( $c[3] ), $desc );
-		$this->assertStringEquals( $c[4], Validator::toNFKC( $c[4] ), $desc );
-		$this->assertStringEquals( $c[4], Validator::toNFKC( $c[5] ), $desc );
+	private function assertNFKC( $c, $desc, $impl ) {
+		$this->assertStringEquals( $c[4], $impl( $c[1] ), $desc );
+		$this->assertStringEquals( $c[4], $impl( $c[2] ), $desc );
+		$this->assertStringEquals( $c[4], $impl( $c[3] ), $desc );
+		$this->assertStringEquals( $c[4], $impl( $c[4] ), $desc );
+		$this->assertStringEquals( $c[4], $impl( $c[5] ), $desc );
 	}
 
-	private function assertNFKD( $c, $desc ) {
-		$this->assertStringEquals( $c[5], Validator::toNFKD( $c[1] ), $desc );
-		$this->assertStringEquals( $c[5], Validator::toNFKD( $c[2] ), $desc );
-		$this->assertStringEquals( $c[5], Validator::toNFKD( $c[3] ), $desc );
-		$this->assertStringEquals( $c[5], Validator::toNFKD( $c[4] ), $desc );
-		$this->assertStringEquals( $c[5], Validator::toNFKD( $c[5] ), $desc );
+	private function assertNFKD( $c, $desc, $impl ) {
+		$this->assertStringEquals( $c[5], $impl( $c[1] ), $desc );
+		$this->assertStringEquals( $c[5], $impl( $c[2] ), $desc );
+		$this->assertStringEquals( $c[5], $impl( $c[3] ), $desc );
+		$this->assertStringEquals( $c[5], $impl( $c[4] ), $desc );
+		$this->assertStringEquals( $c[5], $impl( $c[5] ), $desc );
 	}
 
 	private function assertCleanUp( $c, $desc ) {
@@ -108,10 +108,25 @@ class UtfNormalTest extends PHPUnit\Framework\TestCase {
 	 * @coversNothing
 	 */
 	public function testNormals( $c, $desc ) {
-		$this->assertNFC( $c, $desc );
-		$this->assertNFD( $c, $desc );
-		$this->assertNFKC( $c, $desc );
-		$this->assertNFKD( $c, $desc );
+		$this->assertNFC( $c, $desc, Validator::toNFC( ... ) );
+		$this->assertNFD( $c, $desc, Validator::toNFD( ... ) );
+		$this->assertNFKC( $c, $desc, Validator::toNFKC( ... ) );
+		$this->assertNFKD( $c, $desc, Validator::toNFKD( ... ) );
+		$this->assertCleanUp( $c, $desc );
+	}
+
+	/**
+	 * @dataProvider provideNormalizationTest
+	 * @coversNothing
+	 */
+	public function testNativeNormals( $c, $desc ) {
+		if ( IntlChar::getUnicodeVersion()[0] < 16 ) {
+			$this->markTestSkipped( 'PHP Unicode version is older than ours, some tests may not be supported' );
+		}
+		$this->assertNFC( $c, $desc, static fn ( $s ) => Validator::normalizerNormalize( $s, Normalizer::FORM_C ) );
+		$this->assertNFD( $c, $desc, static fn ( $s ) => Validator::normalizerNormalize( $s, Normalizer::FORM_D ) );
+		$this->assertNFKC( $c, $desc, static fn ( $s ) => Validator::normalizerNormalize( $s, Normalizer::FORM_KC ) );
+		$this->assertNFKD( $c, $desc, static fn ( $s ) => Validator::normalizerNormalize( $s, Normalizer::FORM_KD ) );
 		$this->assertCleanUp( $c, $desc );
 	}
 
