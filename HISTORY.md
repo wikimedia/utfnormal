@@ -1,5 +1,5 @@
 ## 5.0.0 / 2026-11-30 ##
-* BREAKING CHANGE: PHP 8.3 is now required
+* BREAKING CHANGE: PHP >= 8.3 is now required
 * Security: Replace isolated combining characters to avoid corrupting HTML syntax (T387130)
 * Security: Disallow classes during unserialization of unicode.org data (T436720)
 * Performance: Add a workaround for quadratic worst-case in native normalizer_normalize() (T443645)
