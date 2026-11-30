@@ -57,7 +57,7 @@ class UtfNormalTest extends PHPUnit\Framework\TestCase {
 	}
 
 	private function assertStringEquals( $a, $b, $desc ) {
-		$this->assertSame( 0, strcmp( $a, $b ), $desc );
+		$this->assertSame( Utils::utf8ToHexSequence( $a ), Utils::utf8ToHexSequence( $b ), $desc );
 	}
 
 	private function assertNFC( $c, $desc ) {

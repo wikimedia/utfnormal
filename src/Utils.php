@@ -76,9 +76,9 @@ class Utils {
 	 *
 	 * @param string $str UTF-8 string.
 	 * @return string
-	 * @private
+	 * @private Used in tests
 	 */
-	private static function utf8ToHexSequence( $str ) {
+	public static function utf8ToHexSequence( $str ) {
 		$buf = '';
 		foreach ( preg_split( '//u', $str, -1, PREG_SPLIT_NO_EMPTY ) as $cp ) {
 			$buf .= sprintf( '%04x ', mb_ord( $cp ) );
