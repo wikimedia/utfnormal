@@ -9,6 +9,7 @@ declare( strict_types = 1 );
  * @file
  */
 
+use PHPUnit\Framework\TestCase;
 use UtfNormal\Constants;
 use UtfNormal\Utils;
 use UtfNormal\Validator;
@@ -21,12 +22,9 @@ use UtfNormal\Validator;
  * @group UtfNormal
  * @group large
  */
-class UtfNormalTest extends PHPUnit\Framework\TestCase {
+class UtfNormalTest extends TestCase {
 
-	/**
-	 * @var array
-	 */
-	protected static $testedChars = [];
+	private static array $testedChars = [];
 
 	public static function provideNormalizationTest() {
 		$in = fopen( __DIR__ . '/data/NormalizationTest.txt', "rt" );

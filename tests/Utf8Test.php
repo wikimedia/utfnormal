@@ -1,6 +1,7 @@
 <?php
 declare( strict_types = 1 );
 
+use PHPUnit\Framework\TestCase;
 use UtfNormal\Validator;
 
 /**
@@ -18,7 +19,7 @@ use UtfNormal\Validator;
  * @ingroup UtfNormal
  * @group UtfNormal
  */
-class Utf8Test extends PHPUnit\Framework\TestCase {
+class Utf8Test extends TestCase {
 	public static function provideLines() {
 		$in = fopen( __DIR__ . '/data/UTF-8-test.txt', "rt" );
 

@@ -11,6 +11,7 @@ declare( strict_types = 1 );
  * @file
  */
 
+use PHPUnit\Framework\TestCase;
 use UtfNormal\Constants;
 use UtfNormal\Utils;
 use UtfNormal\Validator;
@@ -29,7 +30,7 @@ use UtfNormal\Validator;
  *
  * @covers \UtfNormal\Validator
  */
-class CleanUpTest extends PHPUnit\Framework\TestCase {
+class CleanUpTest extends TestCase {
 	public function testAscii() {
 		$text = 'This is plain ASCII text.';
 		$this->assertEquals( $text, Validator::cleanUp( $text ) );
@@ -110,10 +111,6 @@ class CleanUpTest extends PHPUnit\Framework\TestCase {
 	/**
 	 * Whether $second may follow head byte $first in a well-formed UTF-8
 	 * sequence, per table 3-7 of the Unicode Standard.
-	 *
-	 * @param int $first
-	 * @param int $second
-	 * @return bool
 	 */
 	private static function isWellFormedPrefix( int $first, int $second ): bool {
 		[ $min, $max ] = match ( true ) {
