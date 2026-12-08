@@ -38,49 +38,28 @@ define( 'NORMALIZE_INTL', function_exists( 'normalizer_normalize' ) && !defined(
  */
 class Validator {
 
-	/**
-	 * @var array
-	 */
-	public static $utfCombiningClass;
+	public static array $utfCombiningClass = [];
 
-	/**
-	 * @var array
-	 */
-	public static $utfCanonicalComp;
+	public static array $utfCanonicalComp = [];
 
-	/**
-	 * @var array
-	 */
-	public static $utfCanonicalDecomp;
+	public static array $utfCanonicalDecomp = [];
 
 	/**
 	 * Load compatibility decompositions on demand if they are needed.
-	 *
-	 * @var array
 	 */
-	public static $utfCompatibilityDecomp;
+	public static array $utfCompatibilityDecomp = [];
 
-	/**
-	 * @var array|null
-	 */
-	public static $utfCheckNFC;
+	public static array $utfCheckNFC = [];
 
-	/**
-	 * @var string|null
-	 */
-	public static $utfIsolatedCombiningRegex;
+	public static string $utfIsolatedCombiningRegex;
 
-	/**
-	 * @var string|null
-	 */
-	public static $nativeUtfCombiningClassRegex;
+	public static ?string $nativeUtfCombiningClassRegex = null;
 
 	/**
 	 * Load the data exposed by PHP if necessary
 	 */
 	public static function loadDataNative() {
-		// @phan-suppress-next-line MediaWikiNoIssetIfDefined
-		if ( !isset( self::$nativeUtfCombiningClassRegex ) ) {
+		if ( self::$nativeUtfCombiningClassRegex === null ) {
 			$chars = '';
 			// Compute this information based on what's exposed by PHP, instead of using
 			// $utfCombiningClass, to ensure that we have data based on the same version of Unicode.
@@ -264,8 +243,7 @@ class Validator {
 	 * Load the basic composition data if necessary
 	 */
 	public static function loadData() {
-		// @phan-suppress-next-line MediaWikiNoIssetIfDefined
-		if ( !isset( self::$utfCombiningClass ) ) {
+		if ( self::$utfCombiningClass === [] ) {
 			require_once __DIR__ . '/UtfNormalData.inc';
 		}
 	}
@@ -379,8 +357,7 @@ class Validator {
 	 * @return string
 	 */
 	public static function NFKD( $string ) {
-		// @phan-suppress-next-line MediaWikiNoIssetIfDefined
-		if ( !isset( self::$utfCompatibilityDecomp ) ) {
+		if ( self::$utfCompatibilityDecomp === [] ) {
 			require_once __DIR__ . '/UtfNormalDataK.inc';
 		}
 
@@ -644,7 +621,7 @@ class Validator {
 
 	/**
 	 * This is just used for the benchmark, comparing how long it takes to
-	 * interate through a string without really doing anything of substance.
+	 * iterate through a string without really doing anything of substance.
 	 * @param string $string
 	 * @return string
 	 */
