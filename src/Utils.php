@@ -27,7 +27,7 @@ class Utils {
 	 * @return string
 	 * @throws InvalidArgumentException if fed out of range data.
 	 */
-	public static function codepointToUtf8( $codepoint ) {
+	public static function codepointToUtf8( $codepoint ): string {
 		// In PHP 7.2, mb_chr is buggy when $codepoint is 0 (null byte)
 		if ( $codepoint === 0 ) {
 			return "\u{0000}";
@@ -60,7 +60,7 @@ class Utils {
 	 * @throws InvalidArgumentException if fed out of range data.
 	 * @private Used in tests and data table generation
 	 */
-	public static function hexSequenceToUtf8( $sequence ) {
+	public static function hexSequenceToUtf8( $sequence ): string {
 		$utf = '';
 		foreach ( explode( ' ', $sequence ) as $hex ) {
 			$n = hexdec( $hex );
@@ -78,7 +78,7 @@ class Utils {
 	 * @return string
 	 * @private Used in tests
 	 */
-	public static function utf8ToHexSequence( $str ) {
+	public static function utf8ToHexSequence( $str ): string {
 		$buf = '';
 		foreach ( preg_split( '//u', $str, -1, PREG_SPLIT_NO_EMPTY ) as $cp ) {
 			$buf .= sprintf( '%04x ', mb_ord( $cp ) );
@@ -96,7 +96,7 @@ class Utils {
 	 * @param string $char
 	 * @return int|false
 	 */
-	public static function utf8ToCodepoint( $char ) {
+	public static function utf8ToCodepoint( $char ): int|false {
 		return mb_strlen( $char ) > 1 ? false : mb_ord( $char );
 	}
 
@@ -106,7 +106,7 @@ class Utils {
 	 * @param string $string String to be escaped.
 	 * @return string Escaped string.
 	 */
-	public static function escapeSingleString( $string ) {
+	public static function escapeSingleString( $string ): string {
 		return strtr(
 			$string,
 			[

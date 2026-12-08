@@ -20,7 +20,7 @@ use UtfNormal\Validator;
  * @group UtfNormal
  */
 class Utf8Test extends TestCase {
-	public static function provideLines() {
+	public static function provideLines(): array {
 		$in = fopen( __DIR__ . '/data/UTF-8-test.txt', "rt" );
 
 		$columns = 0;
@@ -91,7 +91,7 @@ class Utf8Test extends TestCase {
 	 * @dataProvider provideLines
 	 * @covers \UtfNormal\Validator::quickisNFCVerify
 	 */
-	public function testLine( $test, $line, $columns, $exceptions ) {
+	public function testLine( $test, $line, $columns, $exceptions ): void {
 		$stripped = $line;
 		Validator::quickisNFCVerify( $stripped );
 

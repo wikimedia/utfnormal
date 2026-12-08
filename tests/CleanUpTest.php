@@ -31,12 +31,12 @@ use UtfNormal\Validator;
  * @covers \UtfNormal\Validator
  */
 class CleanUpTest extends TestCase {
-	public function testAscii() {
+	public function testAscii(): void {
 		$text = 'This is plain ASCII text.';
 		$this->assertEquals( $text, Validator::cleanUp( $text ) );
 	}
 
-	public function testNull() {
+	public function testNull(): void {
 		$text = "a \x00 null";
 		$expect = "a \xef\xbf\xbd null";
 		$this->assertEquals(
@@ -45,12 +45,12 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testLatin() {
+	public function testLatin(): void {
 		$text = "L'\xc3\xa9cole";
 		$this->assertEquals( $text, Validator::cleanUp( $text ) );
 	}
 
-	public function testLatinNormal() {
+	public function testLatinNormal(): void {
 		$text = "L'e\xcc\x81cole";
 		$expect = "L'\xc3\xa9cole";
 		$this->assertEquals( $expect, Validator::cleanUp( $text ) );
@@ -59,7 +59,7 @@ class CleanUpTest extends TestCase {
 	/**
 	 * This test is *very* expensive!
 	 */
-	public function XtestAllChars() {
+	public function XtestAllChars(): void {
 		$rep = Constants::UTF8_REPLACEMENT;
 		for ( $i = 0x0; $i < Constants::UNICODE_MAX; $i++ ) {
 			$char = Utils::codepointToUtf8( $i );
@@ -99,7 +99,7 @@ class CleanUpTest extends TestCase {
 		}
 	}
 
-	public static function provideAllBytes() {
+	public static function provideAllBytes(): array {
 		return [
 			[ '', '' ],
 			[ 'x', '' ],
@@ -128,7 +128,7 @@ class CleanUpTest extends TestCase {
 	/**
 	 * @dataProvider provideAllBytes
 	 */
-	public function testBytes( $head, $tail ) {
+	public function testBytes( $head, $tail ): void {
 		for ( $i = 0x0; $i < 256; $i++ ) {
 			$char = $head . chr( $i ) . $tail;
 			$clean = Validator::cleanUp( $char );
@@ -164,7 +164,7 @@ class CleanUpTest extends TestCase {
 	/**
 	 * @dataProvider provideAllBytes
 	 */
-	public function testDoubleBytes( $head, $tail ) {
+	public function testDoubleBytes( $head, $tail ): void {
 		for ( $first = 0xc0; $first < 0x100; $first += 2 ) {
 			for ( $second = 0x80; $second < 0x100; $second += 2 ) {
 				$char = $head . chr( $first ) . chr( $second ) . $tail;
@@ -221,7 +221,7 @@ class CleanUpTest extends TestCase {
 	/**
 	 * @dataProvider provideAllBytes
 	 */
-	public function testTripleBytes( $head, $tail ) {
+	public function testTripleBytes( $head, $tail ): void {
 		for ( $first = 0xc0; $first < 0x100; $first += 2 ) {
 			for ( $second = 0x80; $second < 0x100; $second += 2 ) {
 				# for( $third = 0x80; $third < 0x100; $third++ ) {
@@ -323,7 +323,7 @@ class CleanUpTest extends TestCase {
 		}
 	}
 
-	public function testChunkRegression() {
+	public function testChunkRegression(): void {
 		# Check for regression against a chunking bug
 		$text = "\x46\x55\xb8" .
 			"\xdc\x96" .
@@ -345,7 +345,7 @@ class CleanUpTest extends TestCase {
 			bin2hex( Validator::cleanUp( $text ) ) );
 	}
 
-	public function testInterposeRegression() {
+	public function testInterposeRegression(): void {
 		$text = "\x4e\x30" .
 			# bad tail
 			"\xb1" .
@@ -386,7 +386,7 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testOverlongRegression() {
+	public function testOverlongRegression(): void {
 		$text = "\x67" .
 			# forbidden ascii
 			"\x1a" .
@@ -420,7 +420,7 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testSurrogateRegression() {
+	public function testSurrogateRegression(): void {
 		$text =
 			# surrogate 0xDD16; 0xed can't be followed by 0xb4, so three bad bytes
 			"\xed\xb4\x96" .
@@ -444,7 +444,7 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testBomRegression() {
+	public function testBomRegression(): void {
 		$text =
 			# U+FFFE, illegal char
 			"\xef\xbf\xbe" .
@@ -465,7 +465,7 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testForbiddenRegression() {
+	public function testForbiddenRegression(): void {
 		# U+FFFF, illegal char
 		$text = "\xef\xbf\xbf";
 		$expect = "\xef\xbf\xbd";
@@ -475,7 +475,7 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testHangulRegression() {
+	public function testHangulRegression(): void {
 		$text =
 			# Hangul char
 			"\xed\x9c\xaf" .
@@ -489,7 +489,7 @@ class CleanUpTest extends TestCase {
 		);
 	}
 
-	public function testU0338() {
+	public function testU0338(): void {
 		$text = "\u{0338}<\u{0338}>\u{0338}";
 		$expect = "\u{25CC}\u{0338}\u{226E}\u{226F}";
 		$this->assertEquals(

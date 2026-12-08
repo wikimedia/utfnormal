@@ -58,7 +58,7 @@ class Validator {
 	/**
 	 * Load the data exposed by PHP if necessary
 	 */
-	public static function loadDataNative() {
+	public static function loadDataNative(): void {
 		if ( self::$nativeUtfCombiningClassRegex === null ) {
 			$chars = '';
 			// Compute this information based on what's exposed by PHP, instead of using
@@ -133,7 +133,7 @@ class Validator {
 	 * @param string $string a UTF-8 string
 	 * @return string a clean, shiny, normalized UTF-8 string
 	 */
-	public static function cleanUp( $string ) {
+	public static function cleanUp( $string ): string {
 		if ( NORMALIZE_INTL ) {
 			if ( !preg_match( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x80-\xff]/', $string ) ) {
 				return $string;
@@ -176,7 +176,7 @@ class Validator {
 	 * @param string $string a valid UTF-8 string. Input is not validated.
 	 * @return string a UTF-8 string in normal form C
 	 */
-	public static function toNFC( $string ) {
+	public static function toNFC( $string ): string {
 		if ( NORMALIZE_INTL ) {
 			return self::normalizerNormalize( $string, Normalizer::FORM_C );
 		} elseif ( self::quickIsNFC( $string ) ) {
@@ -193,7 +193,7 @@ class Validator {
 	 * @param string $string A valid UTF-8 string. Input is not validated.
 	 * @return string A UTF-8 string in normal form D
 	 */
-	public static function toNFD( $string ) {
+	public static function toNFD( $string ): string {
 		if ( NORMALIZE_INTL ) {
 			return self::normalizerNormalize( $string, Normalizer::FORM_D );
 		} elseif ( preg_match( '/[\x80-\xff]/', $string ) ) {
@@ -211,7 +211,7 @@ class Validator {
 	 * @param string $string A valid UTF-8 string. Input is not validated.
 	 * @return string A UTF-8 string in normal form KC
 	 */
-	public static function toNFKC( $string ) {
+	public static function toNFKC( $string ): string {
 		if ( NORMALIZE_INTL ) {
 			return self::normalizerNormalize( $string, Normalizer::FORM_KC );
 		} elseif ( preg_match( '/[\x80-\xff]/', $string ) ) {
@@ -229,7 +229,7 @@ class Validator {
 	 * @param string $string a valid UTF-8 string. Input is not validated.
 	 * @return string a UTF-8 string in normal form KD
 	 */
-	public static function toNFKD( $string ) {
+	public static function toNFKD( $string ): string {
 		if ( NORMALIZE_INTL ) {
 			return self::normalizerNormalize( $string, Normalizer::FORM_KD );
 		} elseif ( preg_match( '/[\x80-\xff]/', $string ) ) {
@@ -242,7 +242,7 @@ class Validator {
 	/**
 	 * Load the basic composition data if necessary
 	 */
-	public static function loadData() {
+	public static function loadData(): void {
 		if ( self::$utfCombiningClass === [] ) {
 			require_once __DIR__ . '/UtfNormalData.inc';
 		}
@@ -254,7 +254,7 @@ class Validator {
 	 * @param string $string a valid UTF-8 string. Input is not validated.
 	 * @return bool
 	 */
-	public static function quickIsNFC( $string ) {
+	public static function quickIsNFC( $string ): bool {
 		# ASCII is always valid NFC!
 		# If it's pure ASCII, let it through.
 		if ( !preg_match( '/[\x80-\xff]/', $string ) ) {
@@ -298,7 +298,7 @@ class Validator {
 	 * @param string &$string A UTF-8 string, altered on output to be valid UTF-8 safe for XML.
 	 * @return bool
 	 */
-	public static function quickIsNFCVerify( &$string ) {
+	public static function quickIsNFCVerify( &$string ): bool {
 		$string = self::replaceForNativeNormalize( self::scrubUtf8( $string ) );
 		return self::quickIsNFC( $string );
 	}
@@ -328,7 +328,7 @@ class Validator {
 	 * @param string $string
 	 * @return string
 	 */
-	public static function NFC( $string ) {
+	public static function NFC( $string ): string {
 		return self::fastCompose( self::NFD( $string ) );
 	}
 
@@ -336,7 +336,7 @@ class Validator {
 	 * @param string $string
 	 * @return string
 	 */
-	public static function NFD( $string ) {
+	public static function NFD( $string ): string {
 		self::loadData();
 
 		return self::fastCombiningSort(
@@ -348,7 +348,7 @@ class Validator {
 	 * @param string $string
 	 * @return string
 	 */
-	public static function NFKC( $string ) {
+	public static function NFKC( $string ): string {
 		return self::fastCompose( self::NFKD( $string ) );
 	}
 
@@ -356,7 +356,7 @@ class Validator {
 	 * @param string $string
 	 * @return string
 	 */
-	public static function NFKD( $string ) {
+	public static function NFKD( $string ): string {
 		if ( self::$utfCompatibilityDecomp === [] ) {
 			require_once __DIR__ . '/UtfNormalDataK.inc';
 		}
@@ -373,7 +373,7 @@ class Validator {
 	 * @param array $map hash of expanded decomposition map
 	 * @return string a UTF-8 string decomposed, not yet normalized (needs sorting)
 	 */
-	public static function fastDecompose( $string, $map ) {
+	public static function fastDecompose( $string, $map ): string {
 		self::loadData();
 
 		$len = strlen( $string );
@@ -436,7 +436,7 @@ class Validator {
 	 * @param string $string a valid, decomposed UTF-8 string. Input is not validated.
 	 * @return string a UTF-8 string with combining characters sorted in canonical order
 	 */
-	public static function fastCombiningSort( $string ) {
+	public static function fastCombiningSort( $string ): string {
 		self::loadData();
 
 		$len = strlen( $string );
@@ -491,7 +491,7 @@ class Validator {
 	 * @return string a UTF-8 string with canonical precomposed characters used
 	 *   where possible.
 	 */
-	public static function fastCompose( $string ) {
+	public static function fastCompose( $string ): string {
 		self::loadData();
 
 		$len = strlen( $string );
@@ -625,7 +625,7 @@ class Validator {
 	 * @param string $string
 	 * @return string
 	 */
-	public static function placebo( $string ) {
+	public static function placebo( $string ): string {
 		$len = strlen( $string );
 		$out = '';
 		for ( $i = 0; $i < $len; $i++ ) {
@@ -642,7 +642,7 @@ class Validator {
 	 * @param string $string The string
 	 * @return string String with the character codes replaced.
 	 */
-	private static function replaceForNativeNormalize( $string ) {
+	private static function replaceForNativeNormalize( $string ): string {
 		$string = preg_replace(
 			'/[\x00-\x08\x0b\x0c\x0e-\x1f]/',
 			Constants::UTF8_REPLACEMENT,

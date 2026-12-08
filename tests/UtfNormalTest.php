@@ -26,7 +26,7 @@ class UtfNormalTest extends TestCase {
 
 	private static array $testedChars = [];
 
-	public static function provideNormalizationTest() {
+	public static function provideNormalizationTest(): array {
 		$in = fopen( __DIR__ . '/data/NormalizationTest.txt', "rt" );
 
 		$testCases = [];
@@ -54,11 +54,11 @@ class UtfNormalTest extends TestCase {
 		return $testCases;
 	}
 
-	private function assertStringEquals( $a, $b, $desc ) {
+	private function assertStringEquals( $a, $b, $desc ): void {
 		$this->assertSame( Utils::utf8ToHexSequence( $a ), Utils::utf8ToHexSequence( $b ), $desc );
 	}
 
-	private function assertNFC( $c, $desc, $impl ) {
+	private function assertNFC( $c, $desc, $impl ): void {
 		$this->assertStringEquals( $c[2], $impl( $c[1] ), $desc );
 		$this->assertStringEquals( $c[2], $impl( $c[2] ), $desc );
 		$this->assertStringEquals( $c[2], $impl( $c[3] ), $desc );
@@ -66,7 +66,7 @@ class UtfNormalTest extends TestCase {
 		$this->assertStringEquals( $c[4], $impl( $c[5] ), $desc );
 	}
 
-	private function assertNFD( $c, $desc, $impl ) {
+	private function assertNFD( $c, $desc, $impl ): void {
 		$this->assertStringEquals( $c[3], $impl( $c[1] ), $desc );
 		$this->assertStringEquals( $c[3], $impl( $c[2] ), $desc );
 		$this->assertStringEquals( $c[3], $impl( $c[3] ), $desc );
@@ -74,7 +74,7 @@ class UtfNormalTest extends TestCase {
 		$this->assertStringEquals( $c[5], $impl( $c[5] ), $desc );
 	}
 
-	private function assertNFKC( $c, $desc, $impl ) {
+	private function assertNFKC( $c, $desc, $impl ): void {
 		$this->assertStringEquals( $c[4], $impl( $c[1] ), $desc );
 		$this->assertStringEquals( $c[4], $impl( $c[2] ), $desc );
 		$this->assertStringEquals( $c[4], $impl( $c[3] ), $desc );
@@ -82,7 +82,7 @@ class UtfNormalTest extends TestCase {
 		$this->assertStringEquals( $c[4], $impl( $c[5] ), $desc );
 	}
 
-	private function assertNFKD( $c, $desc, $impl ) {
+	private function assertNFKD( $c, $desc, $impl ): void {
 		$this->assertStringEquals( $c[5], $impl( $c[1] ), $desc );
 		$this->assertStringEquals( $c[5], $impl( $c[2] ), $desc );
 		$this->assertStringEquals( $c[5], $impl( $c[3] ), $desc );
@@ -90,7 +90,7 @@ class UtfNormalTest extends TestCase {
 		$this->assertStringEquals( $c[5], $impl( $c[5] ), $desc );
 	}
 
-	private function assertCleanUp( $c, $desc ) {
+	private function assertCleanUp( $c, $desc ): void {
 		# Some of the test cases contain isolated combining characters.
 		# Ensure we have a base character -- space is considered a base.
 		$p = " ";
@@ -105,7 +105,7 @@ class UtfNormalTest extends TestCase {
 	 * @dataProvider provideNormalizationTest
 	 * @coversNothing
 	 */
-	public function testNormals( $c, $desc ) {
+	public function testNormals( $c, $desc ): void {
 		$this->assertNFC( $c, $desc, Validator::toNFC( ... ) );
 		$this->assertNFD( $c, $desc, Validator::toNFD( ... ) );
 		$this->assertNFKC( $c, $desc, Validator::toNFKC( ... ) );
@@ -117,7 +117,7 @@ class UtfNormalTest extends TestCase {
 	 * @dataProvider provideNormalizationTest
 	 * @coversNothing
 	 */
-	public function testNativeNormals( $c, $desc ) {
+	public function testNativeNormals( $c, $desc ): void {
 		if ( IntlChar::getUnicodeVersion()[0] < 16 ) {
 			$this->markTestSkipped( 'PHP Unicode version is older than ours, some tests may not be supported' );
 		}
@@ -128,7 +128,7 @@ class UtfNormalTest extends TestCase {
 		$this->assertCleanUp( $c, $desc );
 	}
 
-	public static function provideUnicodeData() {
+	public static function provideUnicodeData(): array {
 		$in = fopen( dirname( __DIR__ ) . '/scripts/data/UnicodeData.txt', "rt" );
 		$testCases = [];
 		while ( ( $line = fgets( $in ) ) !== false ) {
@@ -162,7 +162,7 @@ class UtfNormalTest extends TestCase {
 	 * @dataProvider provideUnicodeData
 	 * @coversNothing
 	 */
-	public function testInvariant( $char, $desc ) {
+	public function testInvariant( $char, $desc ): void {
 		$this->assertStringEquals( $char, Validator::toNFC( $char ), $desc );
 		$this->assertStringEquals( $char, Validator::toNFD( $char ), $desc );
 		$this->assertStringEquals( $char, Validator::toNFKC( $char ), $desc );
